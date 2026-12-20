@@ -18,6 +18,19 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="fonts/gabarito.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
+<script>
+// The language: what you picked before, or else the first one in your browser's list that the website has.
+{
+  const root = document.documentElement;
+  let lang = null;
+  try { lang = localStorage.getItem('dustbunny-language'); } catch { /* storage is blocked */ }
+  if (lang !== 'nl' && lang !== 'en') lang = navigator.languages.map((l) => l.slice(0, 2).toLowerCase()).find((l) => l === 'nl' || l === 'en') ?? 'en';
+  root.lang = lang;
+  root.className = lang === 'nl' ? 'js wait' : 'js'; // site.js shows the page once it is in Dutch
+  setTimeout(() => root.classList.remove('wait'), 1500);
+}
+</script>
+<script src="nl.js" defer></script>
 <script src="site.js" defer></script>
 </head>
 <body>
@@ -32,6 +45,13 @@
     <ellipse class="blush" cx="20.5" cy="42.5" rx="3" ry="2"/><ellipse class="blush" cx="43.5" cy="42.5" rx="3" ry="2"/>
     <path class="mouth" d="M28 42c1 3 7 3 8 0"/>
   </symbol>
+  <clipPath id="union"><path d="M30 15h30v15ZM30 15v15H0ZM30 15H0V0ZM30 15V0h30Z"/></clipPath>
+  <symbol id="flag-en" viewBox="0 0 60 30" preserveAspectRatio="xMidYMid slice">
+    <path d="M0 0h60v30H0Z" fill="#012169"/><path d="M0 0l60 30M60 0L0 30" stroke="#fff" stroke-width="6"/>
+    <path d="M0 0l60 30M60 0L0 30" stroke="#c8102e" stroke-width="4" clip-path="url(#union)"/>
+    <path d="M30 0v30M0 15h60" stroke="#fff" stroke-width="10"/><path d="M30 0v30M0 15h60" stroke="#c8102e" stroke-width="6"/>
+  </symbol>
+  <symbol id="flag-nl" viewBox="0 0 45 30"><path d="M0 0h45v10H0Z" fill="#ae1c28"/><path d="M0 10h45v10H0Z" fill="#fff"/><path d="M0 20h45v10H0Z" fill="#21468b"/></symbol>
 </svg>
 
 <header class="top">
@@ -42,6 +62,13 @@
       <a href="#home-assistant">Home Assistant</a>
       <a href="#questions">Questions</a>
     </nav>
+    <div class="language" id="language">
+      <button type="button" aria-expanded="false" aria-controls="languages"><svg class="flag" aria-hidden="true"><use href="#flag-en"/></svg><span class="sr">Language:</span><span class="name">English</span></button>
+      <ul id="languages" hidden>
+        <li><button type="button" data-lang="en" lang="en"><svg class="flag" aria-hidden="true"><use href="#flag-en"/></svg>English</button></li>
+        <li><button type="button" data-lang="nl" lang="nl"><svg class="flag" aria-hidden="true"><use href="#flag-nl"/></svg>Nederlands</button></li>
+      </ul>
+    </div>
     <a class="button small" href="#install">Install</a>
   </div>
 </header>
@@ -96,7 +123,7 @@
     <div class="dust-text">
       <h2 id="dust-title">Wait too long, and they move in</h2>
       <p>This is how Dustbunny looks at a chore you want to do every week. Drag the slider and see what happens to the living room.</p>
-      <label for="days">Last vacuumed: <output id="days-text" for="days">3 days ago</output></label>
+      <label for="days"><span>Last vacuumed:</span> <output id="days-text" for="days">3 days ago</output></label>
       <input type="range" id="days" min="0" max="14" value="3">
       <div class="meter"><span class="bar"><b id="bar"></b></span><strong id="word" aria-live="polite">Dust-free</strong></div>
       <button class="button light" type="button" id="vacuum">Vacuum the floor</button>

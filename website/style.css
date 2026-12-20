@@ -28,6 +28,7 @@
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; scroll-padding-top: 92px; -webkit-text-size-adjust: 100%; }
+.wait body { visibility: hidden; }
 body { margin: 0; background: var(--page); color: var(--ink); font: 1.0625rem/1.6 Figtree, system-ui, sans-serif; overflow-x: clip; }
 h1, h2, h3 { font-family: var(--display); line-height: 1.1; margin: 0; text-wrap: balance; }
 h1 { font-size: clamp(2.7rem, 1.6rem + 4.2vw, 4.4rem); font-weight: 750; letter-spacing: -.02em; }
@@ -39,6 +40,7 @@ img { display: block; max-width: 100%; height: auto; }
 a { color: var(--brand); text-underline-offset: 3px; }
 code { font: .92em ui-monospace, Consolas, monospace; background: var(--wall); border-radius: 6px; padding: .1em .35em; }
 :focus-visible { outline: 3px solid var(--brand); outline-offset: 3px; border-radius: 6px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .shell { width: min(1180px, 100% - 40px); margin-inline: auto; }
 .defs { position: absolute; }
 .skip { position: absolute; left: 12px; top: -60px; z-index: 9; background: var(--card); padding: 10px 16px; border-radius: 10px; }
@@ -58,9 +60,20 @@ main > section { margin-bottom: clamp(72px, 9vw, 128px); }
 .brand { display: inline-flex; align-items: center; gap: 8px; font: 700 1.4rem var(--display); color: var(--ink); text-decoration: none; }
 .brand svg { width: 42px; height: 42px; }
 .top nav { display: flex; gap: 4px; }
-.top nav a { padding: 10px 12px; color: var(--ink); font-weight: 600; text-decoration: none; border-radius: 10px; }
+/* Above 1000 pixels there is room for the links in both languages. */
+.top nav a { white-space: nowrap; padding: 10px 12px; color: var(--ink); font-weight: 600; text-decoration: none; border-radius: 10px; }
 .top nav a:hover { background: var(--wall); }
-.top .button { margin-left: auto; }
+.language { position: relative; margin-left: auto; }
+html:not(.js) .language { visibility: hidden; }
+.language button { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 14px; border: 0; border-radius: 10px; background: none; color: var(--ink); font: 600 1rem Figtree, sans-serif; white-space: nowrap; cursor: pointer; }
+.language button:hover { background: var(--wall); }
+.language > button { border: 1.5px solid var(--line); border-radius: 13px; background: var(--card); }
+.language > button::after { content: ''; width: 8px; height: 8px; margin: -4px 2px 0; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.language [aria-expanded=true]::after { margin-top: 4px; transform: rotate(225deg); }
+.language ul { position: absolute; right: 0; top: calc(100% + 8px); min-width: 100%; padding: 6px; border: 1.5px solid var(--line); border-radius: 16px; background: var(--card); box-shadow: var(--shadow); }
+.language li button { width: 100%; }
+.language [aria-current] { background: var(--brand-soft); color: var(--brand); }
+.flag { flex: none; width: 24px; height: 16px; border-radius: 3px; outline: 1px solid rgb(128 128 128 / 35%); }
 
 /* ---------- hero ---------- */
 .hero { display: grid; grid-template-columns: 1fr 1.08fr; align-items: center; gap: 20px; margin-top: 8px; padding-left: clamp(24px, 5vw, 68px); border-radius: var(--round); overflow: hidden; background: var(--tiles), var(--wall); background-size: 76px 76px; }
@@ -166,6 +179,7 @@ footer { border-top: 1.5px solid var(--line); padding: 36px 0 44px; }
 footer .shell { display: flex; align-items: center; gap: 20px 40px; }
 footer p { flex: 1; color: var(--muted); font-size: 1rem; max-width: 62ch; margin-inline: auto; }
 
+@media (max-width: 1000px) { .top nav { display: none; } }
 @media (max-width: 900px) {
   .hero { grid-template-columns: 1fr; padding-left: 0; gap: 0; }
   .hero-text { padding: 40px clamp(22px, 6vw, 48px) 0; }
@@ -178,7 +192,7 @@ footer p { flex: 1; color: var(--muted); font-size: 1rem; max-width: 62ch; margi
 }
 @media (max-width: 720px) {
   .shell { width: calc(100% - 32px); }
-  .top nav { display: none; }
+  .top .shell { gap: 10px; }
   .slides { padding-inline: 16px; scroll-padding-inline: 16px; gap: 12px; }
   .slide { flex-basis: calc(100vw - 32px); grid-template-columns: 1fr; grid-template-rows: auto 1fr; height: auto; gap: 28px; padding-top: 34px; }
   .slide > div:last-child { order: -1; padding: 0; gap: 12px; align-self: start; }
@@ -194,6 +208,14 @@ footer p { flex: 1; color: var(--muted); font-size: 1rem; max-width: 62ch; margi
 @media (max-width: 520px) {
   .welcome ul, .install ol { grid-template-columns: 1fr; }
   .chores li:nth-child(n) { transform: none; }
+  .top .button { display: none; } /* the same button is right below */
+  :lang(nl) h1 { font-size: 2.35rem; }
+}
+@media (max-width: 360px) {
+  .top .shell { gap: 6px; }
+  .brand { gap: 4px; font-size: 1.15rem; }
+  .brand svg { width: 32px; height: 32px; }
+  .language > button { gap: 7px; padding-inline: 8px; font-size: .92rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
