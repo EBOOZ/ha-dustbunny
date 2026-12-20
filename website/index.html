@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dustbunny: a cleaning planner for Home Assistant</title>
 <meta name="description" content="Dustbunny plans the cleaning at home, shares it out and turns it into a bit of a game. It runs inside Home Assistant, without internet or an extra account.">
-<meta name="theme-color" content="#f5faf8">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f5faf8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e1c1d" media="(prefers-color-scheme: dark)">
 <link rel="canonical" href="https://ebooz.github.io/dustbunny/">
 <link rel="icon" href="img/icon.png">
 <meta property="og:type" content="website">
@@ -54,8 +56,8 @@
     </div>
     <div class="hero-art">
       <svg class="sofa" viewBox="0 0 560 420" aria-hidden="true">
-        <rect x="76" y="26" width="112" height="86" rx="8" fill="#fff"/><rect x="86" y="36" width="92" height="66" rx="4" fill="#ffe3a0"/><circle cx="150" cy="58" r="9" fill="#ffc83a"/><path d="M86 102l30-34 22 22 12-12 28 24Z" fill="#37ab77"/>
-        <path d="M-1200 362h2400v58h-2400Z" fill="#c3d9d1"/><path d="M-1200 362h2400v7h-2400Z" fill="#fff"/>
+        <rect x="76" y="26" width="112" height="86" rx="8" class="trim"/><rect x="86" y="36" width="92" height="66" rx="4" fill="#ffe3a0"/><circle cx="150" cy="58" r="9" fill="#ffc83a"/><path d="M86 102l30-34 22 22 12-12 28 24Z" fill="#37ab77"/>
+        <path d="M-1200 362h2400v58h-2400Z" class="floor"/><path d="M-1200 362h2400v7h-2400Z" class="trim"/>
         <ellipse cx="206" cy="384" rx="194" ry="13" fill="#16302f" opacity=".16"/>
         <path d="M48 340h14v40H48ZM350 340h14v40h-14Z" fill="#8a5a3b"/>
         <rect x="46" y="172" width="320" height="130" rx="36" fill="#15716c"/>
@@ -68,7 +70,7 @@
         <g class="peek"><svg x="98" y="338" width="50" height="50"><use href="#bunny"/></svg></g>
         <g class="peek later"><svg x="216" y="334" width="56" height="56"><use href="#bunny"/></svg></g>
       </svg>
-      <div class="phone tilt"><img src="img/rooms.webp" width="640" height="1313" alt="The Rooms screen. Each room has a bar that shows how clean it is. Two dust bunnies sit in the garden, which is on bunny alert."></div>
+      <div class="phone tilt"><picture><source srcset="img/rooms-dark.webp" media="(prefers-color-scheme: dark)"><img src="img/rooms.webp" width="640" height="1313" alt="The Rooms screen. Each room has a bar that shows how clean it is. Two dust bunnies sit in the garden, which is on bunny alert."></picture></div>
     </div>
   </section>
 
@@ -101,10 +103,11 @@
     </div>
     <div class="room" id="room" aria-hidden="true">
       <svg class="scene" viewBox="0 0 520 340" preserveAspectRatio="xMidYMax slice">
-        <path d="M0 250h520v90H0Z" fill="#e7cfa9"/><path d="M0 250h520v8H0Z" fill="#fff"/>
-        <rect x="52" y="40" width="112" height="120" rx="8" fill="#fff"/><path d="M62 50h42v46H62ZM112 50h42v46h-42ZM62 104h42v46H62ZM112 104h42v46h-42Z" fill="#bfe3ee"/>
+        <path d="M0 250h520v90H0Z" class="wood"/><path d="M0 250h520v8H0Z" class="trim"/>
+        <rect x="52" y="40" width="112" height="120" rx="8" class="trim"/><path d="M62 50h42v46H62ZM112 50h42v46h-42ZM62 104h42v46H62ZM112 104h42v46h-42Z" class="sky"/>
         <path d="M430 110v146" stroke="#8a5a3b" stroke-width="7"/><path d="M398 112l14-46h36l14 46Z" fill="#ffc83a"/><ellipse cx="430" cy="260" rx="26" ry="6" fill="#8a5a3b"/>
-        <ellipse cx="262" cy="306" rx="190" ry="26" fill="#cfe6df"/>
+        <ellipse cx="262" cy="306" rx="190" ry="26" class="rug"/>
+        <radialGradient id="glow"><stop offset=".1" stop-color="#ffc83a" stop-opacity=".5"/><stop offset="1" stop-color="#ffc83a" stop-opacity="0"/></radialGradient><circle cx="429" cy="104" r="150" fill="url(#glow)" class="lamp"/>
         <path d="M152 252h10v30h-10ZM364 252h10v30h-10Z" fill="#8a5a3b"/>
         <rect x="146" y="134" width="234" height="100" rx="28" fill="#15716c"/><rect x="146" y="196" width="234" height="60" rx="14" fill="#0f5c59"/>
         <rect x="160" y="186" width="102" height="34" rx="11" fill="#1c837d"/><rect x="264" y="186" width="102" height="34" rx="11" fill="#1c837d"/>
@@ -119,15 +122,15 @@
   <section class="showcase" aria-label="What you can do">
     <div class="slides" id="slides" tabindex="0" role="group" aria-label="Three slides, scroll sideways">
       <article class="slide teal">
-        <div class="phone"><img src="img/today.webp" width="640" height="1313" loading="lazy" alt="The Today screen: two chores to go, one ticked off, and one chore to check."></div>
+        <div class="phone"><picture><source srcset="img/today-dark.webp" media="(prefers-color-scheme: dark)"><img src="img/today.webp" width="640" height="1313" loading="lazy" alt="The Today screen: two chores to go, one ticked off, and one chore to check."></picture></div>
         <div><h2>A new list every day</h2><p>The most overdue chores come first, up to the effort you picked. Can’t face a list? <em>Just one thing</em> shows you a single chore, the easiest first. You can look a year ahead too.</p></div>
       </article>
       <article class="slide yellow">
-        <div class="phone"><img src="img/effort.webp" width="640" height="1313" loading="lazy" alt="The effort setting, with a number of points for each day of the week."></div>
+        <div class="phone"><picture><source srcset="img/effort-dark.webp" media="(prefers-color-scheme: dark)"><img src="img/effort.webp" width="640" height="1313" loading="lazy" alt="The effort setting, with a number of points for each day of the week."></picture></div>
         <div><h2>Clean as much as you feel like</h2><p>A quick chore is 1 point, a big one is 3. Give each weekday its own number, and zero for a day off. The app tells you whether that is enough to keep up.</p></div>
       </article>
       <article class="slide lilac">
-        <div class="phone"><img src="img/streak.webp" width="640" height="1313" loading="lazy" alt="A streak of 19 days with 2 wildcards, below today’s chores."></div>
+        <div class="phone"><picture><source srcset="img/streak-dark.webp" media="(prefers-color-scheme: dark)"><img src="img/streak.webp" width="640" height="1313" loading="lazy" alt="A streak of 19 days with 2 wildcards, below today’s chores."></picture></div>
         <div><h2>Keep your streak, even on a bad day</h2><p>One chore a day keeps it going. Miss a day, and a wildcard saves it. Days off and vacations don’t count against you.</p></div>
       </article>
     </div>
@@ -153,7 +156,7 @@
       <div><h2>Nobody does it all alone</h2>
         <p>Add everyone at home, and more than one home if you like. Each person sees their own list on their own phone, and changes show up for everybody straight away.</p>
         <p>A child without an account can use your device. A PIN keeps them out of your profile.</p></div>
-      <div class="panel yellow-panel"><div class="phone"><img src="img/household.webp" width="640" height="1313" loading="lazy" alt="The Household screen: a chore by Sam to approve, and a leaderboard with Anna first."></div></div>
+      <div class="panel yellow-panel"><div class="phone"><picture><source srcset="img/household-dark.webp" media="(prefers-color-scheme: dark)"><img src="img/household.webp" width="640" height="1313" loading="lazy" alt="The Household screen: a chore by Sam to approve, and a leaderboard with Anna first."></picture></div></div>
     </article>
   </section>
 
@@ -168,7 +171,7 @@
         <li><strong>On vacation:</strong> flip one switch to freeze the bars and the streaks.</li>
       </ul>
     </div>
-    <img class="dashboard" src="img/dashboard.webp" width="1200" height="1006" loading="lazy" alt="A Home Assistant dashboard with a gauge showing a home that is 72% clean, four rooms, and Anna’s chores for today.">
+    <picture><source srcset="img/dashboard-dark.webp" media="(prefers-color-scheme: dark)"><img class="dashboard" src="img/dashboard.webp" width="1200" height="1006" loading="lazy" alt="A Home Assistant dashboard with a gauge showing a home that is 72% clean, four rooms, and Anna’s chores for today."></picture>
   </section>
 
   <section class="install shell" id="install">
