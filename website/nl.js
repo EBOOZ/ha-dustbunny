@@ -88,7 +88,7 @@ window.NL = {
 
   // install
   'You need Home Assistant 2026.10.4 or newer, and access to its configuration folder.': 'Je hebt Home Assistant 2026.10.4 of nieuwer nodig, en toegang tot de configuratiemap.',
-  'Download version 1.0': 'Versie 1.0 downloaden',
+  'Download version 1.0.1': 'Versie 1.0.1 downloaden',
   'Copy the folder': 'Kopieer de map',
   'Unzip the download. Put the folder <code>dustbunny</code> in <code>custom_components</code>, inside your configuration folder. Create <code>custom_components</code> if it isn’t there.': 'Pak de download uit. Zet de map <code>dustbunny</code> in <code>custom_components</code>, in je configuratiemap. Maak <code>custom_components</code> aan als die er nog niet is.',
   'Restart': 'Herstart',

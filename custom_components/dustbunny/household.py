@@ -400,12 +400,70 @@ class Household:
         ]
 
     def _plans(self, home_id: int) -> list[Plan]:
-        return [p for p in self.data.plan if p.home_id == home_id]
+        return [
+            p for p in self.data.plan if p.home_id == home_id and p.covered_by is None
+        ]
 
     def _planned(self, task_id: int, day: int) -> Plan | None:
         return next(
-            (p for p in self.data.plan if p.task_id == task_id and p.day == day), None
+            (
+                p
+                for p in self.data.plan
+                if p.task_id == task_id and p.day == day and p.covered_by is None
+            ),
+            None,
         )
+
+    def _cover(self, home: Home, task: Task, completion: Completion) -> None:
+        """Set aside what wasn't needed, now that it turns out to be done before."""
+        vacations = self._vacations(home)
+        when = self._when(task)
+        for p in self._plans(home.id):
+            if (
+                p.task_id == task.id
+                and completion.day < p.day <= self.today
+                and (task.id, p.day) not in self._log.on
+                and (
+                    task.once
+                    or logic.task_status(
+                        completion.day, task.every, p.day, vacations, when
+                    ).due_in
+                    > 0
+                )
+            ):
+                p.covered_by = completion.id
+
+    def _uncover(self, completion: Completion) -> None:
+        """Bring back what this completion had made unnecessary."""
+        covered = [p for p in self.data.plan if p.covered_by == completion.id]
+        for p in covered:
+            if self._planned(p.task_id, p.day):
+                self.data.plan.remove(p)
+            else:
+                p.covered_by = None
+
+    def _put_back(self, home: Home, completion: Completion) -> bool:
+        """Put work that wasn't good enough on today's list of who did it.
+
+        Returns if it is on the list. It isn't if somebody did it in the meantime,
+        on vacation, or if it is no longer a chore for this person.
+        """
+        self.plan_today(home)
+        today = self.today
+        task_id, person_id = completion.task_id or 0, completion.person_id
+        view = self._task_views(home).get(task_id)
+        if (
+            view is None
+            or person_id not in view.eligible
+            or logic.is_paused(self._vacations(home), today)
+            or max(view.last_done or 0, view.pending_day or 0) >= completion.day
+        ):
+            return False
+        if not self._planned(task_id, today):
+            # As if by hand, so that a new list for today doesn't drop it.
+            self.data.plan.append(Plan(home.id, today, task_id, person_id, manual=True))
+            view.task.skipped = None
+        return True
 
     def plan_today(self, home: Home, *, fresh: bool = False) -> bool:
         """Fix today's list, so it stays put while people tick things off.
@@ -425,7 +483,11 @@ class Household:
         self.data.plan = [
             p
             for p in self.data.plan
-            if p.home_id != home.id or p.day != today or p.manual or p.task_id in done
+            if p.home_id != home.id
+            or p.day != today
+            or p.manual
+            or p.task_id in done
+            or p.covered_by is not None
         ]
         used: Counter[int] = Counter()
         for c in self.data.completions.values():
@@ -433,7 +495,11 @@ class Household:
                 used[c.person_id] += c.points
         plans = self._plans(home.id)
         slots = logic.build_schedule(
-            self._chores(self._task_views(home).values()),
+            self._chores(
+                view
+                for view in self._task_views(home).values()
+                if view.task.skipped != today
+            ),
             self._cleaners(home.id),
             today,
             vacations=self._vacations(home),
@@ -943,22 +1009,23 @@ class Household:
         if end is not None:
             end = _whole(end, start + 1, today + 1460, "end")
         home = actor.home
-        home.vacations = [
-            v for v in home.vacations if v[1] is not None and v[1] <= today
-        ]
+        self._end_vacation(home)
         home.vacations.append([start, end])
         self.plan_today(home, fresh=True)
 
     def _vacation_stop(self, actor: Actor, args: Args) -> None:
         self._adult_only(actor)
+        self._end_vacation(actor.home)
+        self.plan_today(actor.home, fresh=True)
+
+    def _end_vacation(self, home: Home) -> None:
+        """End vacation today. The days away so far keep counting as such."""
         today = self.today
-        home = actor.home
         home.vacations = [
             [start, today if end is None or end > today else end]
             for start, end in home.vacations
             if start is not None and start < today
         ]
-        self.plan_today(home, fresh=True)
 
     def _rooms_add(self, actor: Actor, args: Args) -> dict[str, Any]:
         self._adult_only(actor)
@@ -1016,12 +1083,15 @@ class Household:
                 self._new_task(room, values, index, "ok")
                 continue
             task.room_id = room.id
+            before = (task.every, self._when(task))
             if values["once"] and not task.once:
                 # What was done before doesn't count for the one time left to do.
                 self._let_go(task.id)
                 task.base_day = self.today
             for key, value in values.items():
                 setattr(task, key, value)
+            if (task.every, self._when(task)) != before:
+                task.skipped = None
             self._make_room_for_start(task)
         self.plan_today(actor.home, fresh=True)
 
@@ -1031,7 +1101,8 @@ class Household:
         self.plan_today(actor.home, fresh=True)
 
     def _may_do(self, actor: Actor, task: Task, person_id: int) -> bool:
-        return person_id in self._task_views(actor.home)[task.id].eligible
+        view = self._task_views(actor.home).get(task.id)
+        return view is not None and person_id in view.eligible
 
     def _task_done(self, actor: Actor, args: Args) -> dict[str, Any]:
         task, room = self._task(actor, args.get("id"))
@@ -1039,6 +1110,8 @@ class Household:
         who = None if person_id is None else self._member(actor, person_id)
         if person_id != actor.person_id:
             self._adult_only(actor)
+        if self._finished(task):
+            raise ChoreError("already_done", Reason.CONFLICT)
         if not actor.adult and who and not self._may_do(actor, task, who.person_id):
             raise ChoreError("not_your_chore", Reason.FORBIDDEN)
         today = self.today
@@ -1068,6 +1141,9 @@ class Household:
             pending=pending,
         )
         self.data.completions[completion.id] = completion
+        self._cached_log = None
+        if day < today:
+            self._cover(actor.home, task, completion)
         if day == today or task.once:
             self.data.plan = [
                 p
@@ -1133,21 +1209,23 @@ class Household:
             raise ChoreError("adult_only", Reason.FORBIDDEN)
         del self.data.completions[row.id]
         self._cached_log = None
+        self._uncover(row)
         task = self.data.tasks.get(row.task_id or 0)
         if task and task.once and not self._planned(task.id, self.today):
             self.plan_today(actor.home, fresh=True)
         if row.pending and row.person_id not in (None, actor.person_id):
             assert row.person_id is not None
-            self._notify(
-                row.person_id,
-                Notice(
-                    key="again",
-                    placeholders={"task": row.task_name},
-                    path="today",
-                    tag=f"again-{row.id}",
-                    home_id=actor.home.id,
-                ),
-            )
+            if self._put_back(actor.home, row):
+                self._notify(
+                    row.person_id,
+                    Notice(
+                        key="again",
+                        placeholders={"task": row.task_name},
+                        path="today",
+                        tag=f"again-{row.id}",
+                        home_id=actor.home.id,
+                    ),
+                )
         self._announce(Activity(actor.home.id, "undone", row))
 
     def _plan_set(self, actor: Actor, args: Args) -> None:
@@ -1175,6 +1253,7 @@ class Household:
         self.data.plan.append(
             Plan(actor.home.id, day, task.id, who.person_id, manual=True, time=time)
         )
+        task.skipped = None
 
     def _plan_remove(self, actor: Actor, args: Args) -> None:
         task, _ = self._task(actor, args.get("id"))
@@ -1184,9 +1263,14 @@ class Household:
         if row.person_id != actor.person_id:
             self._adult_only(actor)
         self.data.plan.remove(row)
+        if row.day == self.today:
+            task.skipped = row.day
 
     def _plan_refresh(self, actor: Actor, args: Args) -> None:
+        """Make a new list for today, also with what was taken off it."""
         self._adult_only(actor)
+        for task, _ in self._tasks_in(actor.home.id):
+            task.skipped = None
         self.plan_today(actor.home, fresh=True)
 
     def _person_with_account(self, user_id: Any) -> Person | None:

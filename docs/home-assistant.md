@@ -48,7 +48,9 @@ Names, and the entity ids made from them, follow the language of Home Assistant.
 
 **Once.** For a job that needs doing just once, choose *One-time task* in a room under Add tasks. Pick a day, and it is planned for that day, even if that is a day off. Or leave the day open, and it goes on the list on the first day with room for it. Once done it is gone from the room the next day. It stays in the history, and removing it there brings it back. It earns points, but doesn't count for how clean a room is.
 
-**How often.** Any other task comes back some days after it was last done, or on a fixed day: a weekday (every Saturday, every 2 weeks on Monday) or a day of the month (the first Saturday, or the last Friday every 3 months). Under *Next time* you pick when a fixed day starts. Doing it a few days early or late doesn't shift the rhythm. A fixed day is planned even if that day is already full, but never for someone who has the day off. On vacation it moves to the same weekday after you are back.
+**How often.** Any other task comes back some days after it was last done, or on a fixed day: a weekday (every Saturday, every 2 weeks on Monday) or a day of the month (the first Saturday, or the last Friday every 3 months). Under *Next time* you pick when a fixed day starts. Doing it a few days early or late doesn't shift the rhythm. A fixed day is planned even if that day is already full, but never for someone who has the day off. If you miss it, it goes on the list as soon as there is room, and otherwise on the same weekday a week later. On vacation it moves to the same weekday after you are back.
+
+**Skipping and catching up.** *Skip today* takes a chore off today's list for the rest of the day; *Plan today again* under Settings brings it back. Did you do something earlier but forget to tick it off? Pick the day under *Done on*. If it isn't due again yet, it leaves today's list, and the days in between don't count as missed.
 
 **Looking ahead.** Under Today you can browse a year ahead, by week or by month. The calendar in Home Assistant shows the same year. Today's list is fixed, and the days after it are a forecast: fixed days stay where they are, but other chores and who does them can still shift.
 
@@ -56,7 +58,7 @@ Names, and the entity ids made from them, follow the language of Home Assistant.
 
 ## Actions
 
-**`dustbunny.complete_task`** marks a task as done.
+**`dustbunny.complete_task`** marks a task as done. If it was already done that day, nothing happens, so a robot vacuum may run twice.
 
 | Field | |
 |---|---|

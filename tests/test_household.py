@@ -658,3 +658,172 @@ def test_unknown_data_is_ignored(world, mum):
     check(data)
     assert "items" not in data.dump()
     assert data == world.data
+
+
+def test_saying_later_that_it_was_done_before(world, mum):
+    """The chore leaves today's list, and the days in between are not missed."""
+    mum.ok("member.update", capacity=[15] * 7)
+    tasks = [
+        {"name": "Sink", "effort": 1, "every": 5},
+        {"name": "Cat", "effort": 1, "every": 1},
+    ]
+    mum.ok("rooms.add", name="Scullery", condition="dirty", tasks=tasks)
+    world.advance(10)
+    world.advance(1)
+    world.advance(1)
+    sink, cat = mum.task("Sink")["id"], mum.task("Cat")["id"]
+    today = mum.s["today"]
+    assert mum.planned("Sink")
+    assert mum.planned("Cat")
+
+    def sink_days():
+        plans = world.household._plans(world.home.id)
+        return {p.day for p in plans if p.task_id == sink}
+
+    before = sink_days()
+    assert {today - 2, today - 1, today} <= before
+    done = mum.ok("task.done", id=sink, day=today - 2)["completionId"]
+    assert mum.planned("Sink") is None
+    assert not {today - 1, today} & sink_days()
+    # Undo puts everything back as it was.
+    mum.ok("completion.remove", id=done)
+    assert mum.planned("Sink")
+    assert sink_days() == before
+
+    # What is due again by now stays on the list.
+    mum.ok("task.done", id=cat, day=today - 1)
+    assert mum.planned("Cat")
+    done = mum.ok("task.done", id=sink, day=today - 9)["completionId"]
+    assert mum.planned("Sink")
+    mum.ok("completion.remove", id=done)
+    check(world.data)
+
+
+def test_done_before_costs_no_wildcard(world, mum):
+    mum.ok("room.delete", id=mum.s["rooms"][0]["id"])
+    mum.ok("member.update", capacity=[15] * 7)
+    tasks = [{"name": "Sink", "effort": 1, "every": 5}]
+    mum.ok("rooms.add", name="Scullery", condition="dirty", tasks=tasks)
+    world.advance(1)
+    sink = mum.task("Sink")["id"]
+    assert mum.planned("Sink")
+    mum.ok("task.done", id=sink, day=mum.s["today"] - 1)
+    world.advance(1)
+    streak = mum.s["me"]["streak"]
+    assert (streak["current"], streak["wildcards"]) == (1, 1)
+
+
+def test_skipping_today_lasts_all_day(world, mum):
+    mum.ok("member.update", capacity=[15] * 7)
+    tasks = [{"name": n, "effort": 1, "every": 7} for n in ("Sink", "Hob")]
+    mum.ok("rooms.add", name="Scullery", condition="dirty", tasks=tasks)
+    sink = mum.task("Sink")
+    today = mum.s["today"]
+
+    def skip():
+        mum.ok("plan.remove", id=sink["id"], day=today)
+        assert mum.planned("Sink") is None
+
+    def change_something():
+        room = sink["roomId"]
+        mum.ok("tasks.save", roomId=room, name="Shelf", effort=1, every=90)
+        mum.ok("member.update", capacity=[14] * 7)
+        mum.ok("member.update", capacity=[15] * 7)
+
+    skip()
+    change_something()
+    assert mum.planned("Sink") is None
+    assert mum.planned("Hob")
+    # It survives a restart, and it is for today only.
+    assert (
+        Data.load(json.loads(json.dumps(world.data.dump()))).tasks[sink["id"]].skipped
+        == today
+    )
+    assert any(
+        r["taskId"] == sink["id"] and r["day"] == today + 1 for r in mum.s["schedule"]
+    )
+
+    # There are ways back: asking for a new list, planning it, or changing when.
+    mum.ok("plan.refresh")
+    assert mum.planned("Sink")
+    skip()
+    mum.ok("plan.set", id=sink["id"], day=today)
+    change_something()
+    assert mum.planned("Sink")
+    skip()
+    edited = {"id": sink["id"], "roomId": sink["roomId"], "effort": 1}
+    mum.ok("tasks.save", **edited, name="Big sink", every=7)
+    assert mum.planned("Big sink") is None
+    mum.ok("tasks.save", **edited, name="Sink", every=3)
+    assert mum.planned("Sink")
+    skip()
+    world.advance(1)
+    assert mum.planned("Sink")
+
+
+def test_not_yet_puts_the_chore_back_on_the_list(world, mum):
+    kid = world.add("Kid", role="child", needs_approval=True)
+    mum.ok("member.update", capacity=[0] * 7)
+    mum.ok("member.update", personId=kid.person.id, capacity=[15] * 7)
+    tasks = [
+        {"name": "Toys", "effort": 1, "every": 7},
+        {"name": "Books", "effort": 1, "every": 90},
+    ]
+    mum.ok("rooms.add", name="Den", condition="dirty", tasks=tasks)
+    toys = kid.task("Toys")["id"]
+    assert kid.planned("Toys")
+    done = kid.ok("task.done", id=toys)["completionId"]
+    world.advance(1)
+    assert kid.planned("Toys") is None
+    mum.ok("completion.remove", id=done)
+    assert world.notices[-1][1].key == "again"
+    assert kid.planned("Toys")["personId"] == kid.person.id
+    mum.ok("plan.refresh")
+    assert kid.planned("Toys")["personId"] == kid.person.id
+
+    # Not when somebody else did it in the meantime, or on vacation.
+    done = kid.ok("task.done", id=toys)["completionId"]
+    world.advance(1)
+    mum.ok("task.done", id=toys)
+    mum.ok("completion.remove", id=done)
+    assert kid.planned("Toys") is None
+    world.advance(7)
+    done = kid.ok("task.done", id=toys)["completionId"]
+    world.advance(1)
+    mum.ok("vacation.start")
+    mum.ok("completion.remove", id=done)
+    assert kid.planned("Toys") is None
+    check(world.data)
+
+
+def test_setting_an_end_date_while_away(world, mum):
+    """The days away so far stay days away."""
+    world.advance(1)
+    before = mum.task("Oven")["dueIn"]
+    mum.ok("vacation.start")
+    world.advance(10)
+    today = mum.s["today"]
+    mum.ok("vacation.start", end=today + 3)
+    assert mum.s["home"]["vacation"]["end"] == today + 3
+    assert mum.task("Oven")["dueIn"] == before + 1  # the day it started counts too
+    world.advance(3)
+    assert not mum.s["home"]["paused"]
+    assert mum.task("Oven")["dueIn"] == before
+
+    # A trip that hadn't started yet is replaced.
+    mum.ok("vacation.start", start=today + 10, end=today + 12)
+    mum.ok("vacation.start", start=today + 20, end=today + 22)
+    planned = [v for v in world.home.vacations if v[1] > mum.s["today"]]
+    assert planned == [[today + 20, today + 22]]
+
+
+def test_a_child_with_an_old_screen(world, mum):
+    kid = world.add("Kid", role="child")
+    room = mum.s["rooms"][0]["id"]
+    mum.ok("tasks.save", roomId=room, name="Shed", effort=1, once=True)
+    shed = mum.task("Shed")["id"]
+    kid.ok("task.done", id=shed)
+    world.advance(1)
+    kid.denied("already_done", "task.done", id=shed)
+    today = kid.s["today"]
+    kid.denied("not_your_chore", "plan.set", id=shed, day=today)

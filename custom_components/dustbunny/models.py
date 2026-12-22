@@ -103,6 +103,8 @@ class Task(Record):
     start: int | None = None
     # For once: on the day in start, or as soon as there is room.
     once: bool = False
+    # The day it was taken off the list of that day, which then stays that way.
+    skipped: int | None = None
 
 
 @dataclass(slots=True)
@@ -132,6 +134,9 @@ class Plan(Record):
     manual: bool = False
     time: str | None = None
     reminded: bool = False
+    # The completion, entered later, that made this unnecessary. It is kept so that
+    # it comes back when that is undone.
+    covered_by: int | None = None
 
 
 @dataclass(slots=True)

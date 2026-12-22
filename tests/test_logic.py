@@ -305,3 +305,27 @@ def node(script, data):
         text=True,
     )
     return json.loads(result.stdout)
+
+
+def test_a_missed_fixed_day_is_made_up_on_the_next_one():
+    """It used to lose its place to the chores of that day, week after week."""
+    saturday = MON + 5
+    fixed = rules.Fixed(5)
+    # The day is full with the chores that belong on it.
+    chores = [
+        task(1, effort=3, last=saturday - 7, when=fixed),
+        task(2, effort=3, last=saturday - 7, when=fixed),
+        task(3, effort=2, last=saturday - 14, when=fixed),
+        task(4, effort=2, last=MON - 60, every=30, when=rules.Fixed(5, nth=1)),
+        task(5, effort=2, last=MON - 9, when=rules.Once(saturday - 7)),
+    ]
+    anna = person(1, (1, 1, 1, 1, 1, 6, 1))
+    plan = rules.build_schedule(chores, [anna], MON, days=6)
+    assert {slot.task_id for slot in plan if slot.day == saturday} == {1, 2, 3, 4, 5}
+    assert not [slot for slot in plan if slot.day < saturday], "no room for them there"
+
+    # With room it doesn't wait for that, and a day off stays a day off.
+    plan = rules.build_schedule(chores[2:], [person(1, (6,) * 7)], MON)
+    assert {slot.task_id for slot in plan} == {3, 4, 5}
+    off = person(1, (1, 1, 1, 1, 1, 0, 1))
+    assert not rules.build_schedule(chores, [off], saturday)

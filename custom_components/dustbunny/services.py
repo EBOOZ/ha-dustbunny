@@ -72,7 +72,12 @@ def async_setup_services(hass: HomeAssistant) -> None:
             args["personId"] = _find_person(call.hass, household, room.home_id, wanted)
         if day := call.data.get(ATTR_DATE):
             args["day"] = logic.day_of(day)
-        coordinator.async_act(actor, "task.done", args)
+        try:
+            coordinator.async_act(actor, "task.done", args)
+        except ChoreError as err:
+            # A robot vacuum that goes round twice must not stop an automation.
+            if err.translation_key != "already_done":
+                raise
 
     hass.services.async_register(
         DOMAIN,

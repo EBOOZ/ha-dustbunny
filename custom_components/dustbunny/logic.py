@@ -103,12 +103,18 @@ class Chore:
     eligible: tuple[int, ...]
     when: Fixed | Once | None = None
 
-    def due_on(self, status: Status) -> bool:
-        """Return if this is the very day somebody picked for it."""
-        picked = isinstance(self.when, Fixed) or (
-            self.when is not None and self.when.day is not None
-        )
-        return picked and status.due_in == 0
+    def belongs_on(self, day: int, status: Status) -> bool:
+        """Return if this is the day somebody picked for it.
+
+        Once that is missed, the same weekday in the weeks after it counts too.
+        """
+        if self.when is None or status.due_in > 0:
+            return False
+        if isinstance(self.when, Fixed):
+            return status.due_in == 0 or weekday(day) == self.when.weekday
+        if self.when.day is None:
+            return False
+        return status.due_in == 0 or weekday(day) == weekday(self.when.day)
 
 
 @dataclass(frozen=True, slots=True)
@@ -286,7 +292,8 @@ def build_schedule(
     A task with a fixed day goes before all others on that day, even if the day
     is full, but never to someone whose day off it is. It is never early. The same
     goes for a task for once on its day, except that it is given to someone with a
-    day off if nobody else can do it. It is planned only once.
+    day off if nobody else can do it. It is planned only once. When such a day was
+    missed, the task gets the same place on that weekday in the weeks after it.
     """
     used = used or {}
     slots: list[Slot] = []
@@ -329,35 +336,36 @@ def build_schedule(
             continue
 
         waiting = {pin.task_id for pin in pins if pin.day > day}
-        candidates = [
+        statuses = [
             (task, task_status(task.last, task.every, day, vacations, task.when))
             for task in sim.values()
             if task.id not in waiting
         ]
         candidates = [
-            (task, status)
-            for task, status in candidates
+            (task, status, task.belongs_on(day, status))
+            for task, status in statuses
             if (status.elapsed > 0 or isinstance(task.when, Once))
             and status.due_in <= (0 if task.when else early_days(task.every))
         ]
         candidates.sort(
             key=lambda c: (
-                not c[0].due_on(c[1]),
+                not c[2],
                 c[1].due_in > 0,
                 -c[1].ratio,
                 -c[0].effort,
                 c[0].id,
             )
         )
-        for task, status in candidates:
+        for task, status, belongs in candidates:
             people: Sequence[int] = task.eligible
             if task.rotate:
                 turn = next_in_turn(task.eligible, task.last_by, members)
                 people = () if turn is None else (turn,)
             # Who may get it, however full their day is.
-            anyway = working.intersection(people) if task.due_on(status) else set()
-            if not anyway and isinstance(task.when, Once) and task.due_on(status):
-                anyway = set(people)
+            anyway = working.intersection(people) if belongs else set()
+            if not anyway and isinstance(task.when, Once) and belongs:
+                # Not to make up for a day that was missed, though.
+                anyway = set(people) if status.due_in == 0 else set()
             able = [
                 person
                 for person in people

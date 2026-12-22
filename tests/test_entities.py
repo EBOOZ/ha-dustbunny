@@ -189,11 +189,15 @@ async def test_complete_task(hass, entry, coordinator):
         "needs_approval"
     )
 
+    # The robot goes round again: fine, but it counts once.
+    count = len(coordinator.household.data.completions)
+    await complete(task="Hoover")
+    assert len(coordinator.household.data.completions) == count
+
     for data, key in (
         ({"task": "Dust"}, "task_ambiguous"),
         ({"task": "Fly"}, "task_not_found"),
         ({"task": "Hoover", "person": "Nobody"}, "person_not_found"),
-        ({"task": "Hoover"}, "already_done"),
     ):
         with pytest.raises(ServiceValidationError) as err:
             await complete(**data)
